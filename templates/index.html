@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>📝 Sentence Optimizer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+        }
+        textarea {
+            width: 100%;
+            font-size: 16px;
+        }
+        input[type="number"] {
+            width: 60px;
+        }
+        button {
+            margin-right: 10px;
+            padding: 5px 15px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 10px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h1>📝 Sentence Optimizer</h1>
+
+    <label for="input">Enter your sentence:</label><br>
+    <textarea id="input" rows="4" placeholder="Enter your broken sentence..."></textarea><br><br>
+
+    <label for="num_suggestions">Suggestions:</label>
+    <input type="number" id="num_suggestions" value="3" min="1" max="10">
+
+    <label for="word_limit">Word Limit:</label>
+    <input type="number" id="word_limit" value="0" min="0"> (0 = no limit)<br><br>
+
+    <button onclick="sendRequest()">Optimize</button>
+    <button onclick="copySuggestions()">Copy All</button>
+    <button onclick="downloadSuggestions()">Download All</button>
+
+    <h2>Suggestions:</h2>
+    <pre id="output"></pre>
+
+    <script>
+        let currentSuggestions = [];
+
+        async function sendRequest() {
+            const question = document.getElementById("input").value;
+            const num_suggestions = document.getElementById("num_suggestions").value;
+            const word_limit = document.getElementById("word_limit").value;
+
+            if (!question.trim()) {
+                alert("Please enter a sentence!");
+                return;
+            }
+
+            try {
+                const res = await fetch("/ask", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ 
+                        question, 
+                        num_suggestions, 
+                        word_limit 
+                    })
+                });
+
+                const data = await res.json();
+                currentSuggestions = data.answer;
+
+                // Number the suggestions
+                const numbered = currentSuggestions.map((s, i) => `${i+1}. ${s}`);
+                document.getElementById("output").innerText = numbered.join('\n\n');
+            } catch (err) {
+                console.error(err);
+                alert("Error: Could not get suggestions. Make sure the server is running.");
+            }
+        }
+
+        function copySuggestions() {
+            if (currentSuggestions.length === 0) return;
+            const numbered = currentSuggestions.map((s, i) => `${i+1}. ${s}`).join('\n\n');
+            navigator.clipboard.writeText(numbered)
+                .then(() => alert('Suggestions copied to clipboard!'))
+                .catch(err => console.error(err));
+        }
+
+        function downloadSuggestions() {
+            if (currentSuggestions.length === 0) return;
+            const numbered = currentSuggestions.map((s, i) => `${i+1}. ${s}`).join('\n\n');
+            const blob = new Blob([numbered], { type: "text/plain" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'suggestions.txt';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
